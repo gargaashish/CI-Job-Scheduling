@@ -1,0 +1,797 @@
+<title>CI Dispatch Console</title>
+<style>
+  :root {
+    --ink-950: #0b0f14;
+    --ink-850: #131a22;
+    --ink-800: #182029;
+    --ink-line: rgba(230, 227, 217, 0.12);
+    --text-hi: #ece7d9;
+    --text-lo: #a7ada9;
+    --gold: #c89b3c;
+    --gold-soft: rgba(200, 155, 60, 0.16);
+    --teal: #3f9c8c;
+    --ok: #5aa06f;
+    --ok-soft: rgba(90, 160, 111, 0.16);
+    --warn: #cd9440;
+    --warn-soft: rgba(205, 148, 64, 0.16);
+    --crit: #bd6a58;
+    --crit-soft: rgba(189, 106, 88, 0.16);
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+    --serif: Charter, "Iowan Old Style", Georgia, "Times New Roman", serif;
+    --page-bg: var(--ink-950);
+    --panel-bg: var(--ink-850);
+    --panel-bg-raised: var(--ink-800);
+    --line: var(--ink-line);
+    --text-primary: var(--text-hi);
+    --text-secondary: var(--text-lo);
+  }
+
+  :root[data-theme="light"] {
+    --page-bg: #efece2;
+    --panel-bg: #f8f6ef;
+    --panel-bg-raised: #ffffff;
+    --line: rgba(30, 33, 26, 0.12);
+    --text-primary: #1c1f18;
+    --text-secondary: #5b5f54;
+    --gold-soft: rgba(163, 121, 33, 0.14);
+    --ok-soft: rgba(64, 116, 82, 0.14);
+    --warn-soft: rgba(163, 111, 33, 0.14);
+    --crit-soft: rgba(150, 74, 58, 0.14);
+  }
+
+  @media (prefers-color-scheme: light) {
+    :root:not([data-theme="dark"]) {
+      --page-bg: #efece2;
+      --panel-bg: #f8f6ef;
+      --panel-bg-raised: #ffffff;
+      --line: rgba(30, 33, 26, 0.12);
+      --text-primary: #1c1f18;
+      --text-secondary: #5b5f54;
+      --gold-soft: rgba(163, 121, 33, 0.14);
+      --ok-soft: rgba(64, 116, 82, 0.14);
+      --warn-soft: rgba(163, 111, 33, 0.14);
+      --crit-soft: rgba(150, 74, 58, 0.14);
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body, .ci-app { margin: 0; }
+
+  .ci-app {
+    background: var(--page-bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+    font-family: var(--serif);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .ci-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1.4rem 1.75rem;
+    border-bottom: 1px solid var(--line);
+    flex-wrap: wrap;
+  }
+
+  .ci-brand {
+    display: flex;
+    align-items: baseline;
+    gap: 0.85rem;
+  }
+
+  .ci-eyebrow {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--gold);
+  }
+
+  .ci-title {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 1.25rem;
+    letter-spacing: 0.01em;
+  }
+
+  .ci-sub {
+    font-family: var(--serif);
+    font-style: italic;
+    color: var(--text-secondary);
+    font-size: 0.95rem;
+  }
+
+  .ci-clock {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .ci-main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(320px, 1fr);
+    gap: 1px;
+    background: var(--line);
+    flex: 1;
+    min-height: 0;
+  }
+
+  @media (max-width: 880px) {
+    .ci-main { grid-template-columns: 1fr; }
+  }
+
+  .ci-pane {
+    background: var(--page-bg);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* ---- Chat pane ---- */
+
+  .ci-transcript {
+    flex: 1;
+    overflow-y: auto;
+    padding: 1.5rem 1.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+
+  .ci-msg { display: flex; flex-direction: column; gap: 0.3rem; max-width: 34rem; }
+  .ci-msg.user { align-self: flex-end; align-items: flex-end; }
+  .ci-msg.assistant { align-self: flex-start; }
+
+  .ci-msg-label {
+    font-family: var(--mono);
+    font-size: 0.66rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+
+  .ci-bubble {
+    font-family: var(--serif);
+    font-size: 1rem;
+    line-height: 1.5;
+    padding: 0.75rem 1rem;
+    border-radius: 3px;
+    border: 1px solid var(--line);
+  }
+
+  .ci-msg.assistant .ci-bubble {
+    background: var(--panel-bg);
+    border-left: 2px solid var(--gold);
+  }
+
+  .ci-msg.user .ci-bubble {
+    background: var(--panel-bg-raised);
+  }
+
+  .ci-msg .ci-explain {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    color: var(--text-secondary);
+    margin-top: 0.15rem;
+    line-height: 1.5;
+  }
+
+  .ci-chiprow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.25rem;
+  }
+
+  .ci-chip {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    border: 1px solid var(--line);
+    background: var(--panel-bg);
+    color: var(--text-primary);
+    padding: 0.4rem 0.75rem;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+  }
+
+  .ci-chip:hover { border-color: var(--gold); }
+  .ci-chip:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  .ci-composer {
+    border-top: 1px solid var(--line);
+    padding: 1rem 1.75rem 1.25rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .ci-suggestrow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .ci-suggest {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--text-secondary);
+    border: 1px dashed var(--line);
+    padding: 0.35rem 0.65rem;
+    border-radius: 999px;
+    cursor: pointer;
+    background: none;
+  }
+
+  .ci-suggest:hover { color: var(--text-primary); border-color: var(--text-secondary); }
+
+  .ci-inputrow {
+    display: flex;
+    gap: 0.6rem;
+  }
+
+  .ci-input {
+    flex: 1;
+    font-family: var(--serif);
+    font-size: 1rem;
+    padding: 0.75rem 1rem;
+    background: var(--panel-bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: var(--text-primary);
+  }
+
+  .ci-input:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+
+  .ci-send {
+    font-family: var(--mono);
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    background: var(--gold);
+    color: var(--ink-950);
+    border: none;
+    border-radius: 4px;
+    padding: 0 1.35rem;
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  .ci-send:hover { filter: brightness(1.08); }
+  .ci-send:focus-visible { outline: 2px solid var(--text-primary); outline-offset: 2px; }
+
+  /* ---- Ticket / ledger pane ---- */
+
+  .ci-sidebar {
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    overflow-y: auto;
+  }
+
+  .ci-panel-label {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    margin: 0 0 0.6rem;
+  }
+
+  .ci-ticket {
+    background: var(--panel-bg);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .ci-ticket::before {
+    content: "";
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    width: 4px;
+    background: var(--gold);
+  }
+
+  .ci-ticket.idle::before { background: var(--line); }
+  .ci-ticket.scheduled::before { background: var(--ok); }
+  .ci-ticket.clarify::before { background: var(--warn); }
+
+  .ci-ticket-body { padding: 1.1rem 1.25rem 1.25rem 1.4rem; }
+
+  .ci-ticket-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+
+  .ci-ticket-variant {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 1rem;
+    letter-spacing: 0.01em;
+  }
+
+  .ci-ticket-vtext {
+    font-family: var(--serif);
+    font-style: italic;
+    color: var(--text-secondary);
+    font-size: 0.88rem;
+    margin-top: 0.15rem;
+  }
+
+  .ci-pill {
+    font-family: var(--mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    padding: 0.25rem 0.6rem;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .ci-pill.idle { background: var(--panel-bg-raised); color: var(--text-secondary); border: 1px solid var(--line); }
+  .ci-pill.recommend { background: var(--gold-soft); color: var(--gold); }
+  .ci-pill.scheduled { background: var(--ok-soft); color: var(--ok); }
+  .ci-pill.clarify { background: var(--warn-soft); color: var(--warn); }
+
+  .ci-fieldgrid {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 0.4rem 0.9rem;
+    margin-top: 1rem;
+    font-family: var(--mono);
+    font-size: 0.82rem;
+  }
+
+  .ci-fieldgrid dt { color: var(--text-secondary); }
+  .ci-fieldgrid dd { margin: 0; font-variant-numeric: tabular-nums; }
+
+  .ci-ticket-actions {
+    display: flex;
+    gap: 0.6rem;
+    margin-top: 1.1rem;
+    flex-wrap: wrap;
+  }
+
+  .ci-btn {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    padding: 0.5rem 0.95rem;
+    border-radius: 4px;
+    cursor: pointer;
+    border: 1px solid var(--line);
+    background: var(--panel-bg-raised);
+    color: var(--text-primary);
+  }
+
+  .ci-btn.primary {
+    background: var(--gold);
+    color: var(--ink-950);
+    border-color: var(--gold);
+    font-weight: 700;
+  }
+
+  .ci-btn:hover { filter: brightness(1.06); }
+  .ci-btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  .ci-placeholder {
+    font-family: var(--serif);
+    font-style: italic;
+    color: var(--text-secondary);
+    font-size: 0.92rem;
+  }
+
+  .ci-ledger {
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .ci-ledger-row {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.5rem;
+    padding: 0.7rem 0.9rem;
+    border-bottom: 1px solid var(--line);
+    font-family: var(--mono);
+    font-size: 0.76rem;
+    align-items: center;
+  }
+
+  .ci-ledger-row:last-child { border-bottom: none; }
+
+  .ci-ledger-main { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+  .ci-ledger-variant { color: var(--text-primary); font-weight: 700; }
+  .ci-ledger-meta { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+  .ci-scrollhint { font-size: 0.7rem; color: var(--text-secondary); font-family: var(--mono); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ci-bubble, .ci-ticket { animation: ci-rise 0.28s ease both; }
+  }
+
+  @keyframes ci-rise {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+</style>
+
+<div class="ci-app">
+  <header class="ci-header">
+    <div class="ci-brand">
+      <div>
+        <div class="ci-eyebrow">SAP Convergent Invoicing &middot; Mass Activity</div>
+        <div class="ci-title">CI Dispatch</div>
+      </div>
+      <div class="ci-sub">a governed front door to RFKK_MA_SCHEDULER</div>
+    </div>
+    <div class="ci-clock" id="ciClock"></div>
+  </header>
+
+  <div class="ci-main">
+    <section class="ci-pane">
+      <div class="ci-transcript" id="ciTranscript"></div>
+      <div class="ci-composer">
+        <div class="ci-suggestrow">
+          <button class="ci-suggest" type="button" data-fill="Run correspondence print for SG now">Run correspondence print for SG now</button>
+          <button class="ci-suggest" type="button" data-fill="Schedule Malaysia print for 5pm">Schedule Malaysia print for 5pm</button>
+          <button class="ci-suggest" type="button" data-fill="Run correspondence print">Run correspondence print</button>
+          <button class="ci-suggest" type="button" data-fill="Show variants for Philippines">Show variants for Philippines</button>
+        </div>
+        <form class="ci-inputrow" id="ciForm">
+          <input class="ci-input" id="ciInput" type="text" autocomplete="off"
+                 placeholder="e.g. schedule correspondence print for Singapore Corp at 5pm" />
+          <button class="ci-send" type="submit">Send</button>
+        </form>
+      </div>
+    </section>
+
+    <aside class="ci-pane ci-sidebar">
+      <div>
+        <p class="ci-panel-label">Dispatch ticket</p>
+        <div class="ci-ticket idle" id="ciTicket">
+          <div class="ci-ticket-body">
+            <p class="ci-placeholder">No active request. Ask for a job in the chat and the recommended variant will appear here for confirmation.</p>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <p class="ci-panel-label">Today&rsquo;s ledger</p>
+        <div class="ci-ledger" id="ciLedger"></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- Mock governed catalog (mirrors ZCI_JOB_VAR + live RS_VARIANT_ADMIN_DATA cross-check) ----
+  var CATALOG = [
+    { variant: "SG_PRINT_TEMP", country: "SG", vtext: "SG Printing Template", purpose: "STANDARD", rank: 100 },
+    { variant: "SGCORP_PRNTTMP", country: "SG", vtext: "SG-CORP Printing Template", purpose: "CORPORATE", rank: 80 },
+    { variant: "MY_PRINT_TEMP", country: "MY", vtext: "MY Printing Template", purpose: "STANDARD", rank: 100 },
+    { variant: "PH_PRINT_TEMP", country: "PH", vtext: "PH Printing Template", purpose: "STANDARD", rank: 100 }
+  ];
+
+  var COUNTRIES = {
+    SG: { name: "Singapore", tz: "SGT", names: ["singapore", "sg"] },
+    MY: { name: "Malaysia", tz: "MYT", names: ["malaysia", "my"] },
+    PH: { name: "Philippines", tz: "PHT", names: ["philippines", "ph"] }
+  };
+
+  var transcript = document.getElementById("ciTranscript");
+  var ticketEl = document.getElementById("ciTicket");
+  var ledgerEl = document.getElementById("ciLedger");
+  var form = document.getElementById("ciForm");
+  var input = document.getElementById("ciInput");
+  var clockEl = document.getElementById("ciClock");
+
+  var requestSeq = 1;
+  var pending = null; // holds the in-flight recommendation awaiting confirmation
+
+  var LEDGER_SEED = [
+    { variant: "SG_PRINT_TEMP", country: "SG", status: "scheduled", when: "25 Jul 2026, 06:12 SGT", ref: "ZCI_SG_COPR_20260725_0612" },
+    { variant: "MY_PRINT_TEMP", country: "MY", status: "scheduled", when: "24 Jul 2026, 17:00 MYT", ref: "ZCI_MY_COPR_20260724_1700" }
+  ];
+
+  function tick() {
+    var d = new Date();
+    var pad = function (n) { return String(n).padStart(2, "0"); };
+    clockEl.textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds()) + " local";
+  }
+  tick();
+  setInterval(tick, 1000);
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function addMessage(role, html, explain) {
+    var wrap = document.createElement("div");
+    wrap.className = "ci-msg " + role;
+    var label = document.createElement("div");
+    label.className = "ci-msg-label";
+    label.textContent = role === "user" ? "You" : "CI Dispatch";
+    var bubble = document.createElement("div");
+    bubble.className = "ci-bubble";
+    bubble.innerHTML = html;
+    wrap.appendChild(label);
+    wrap.appendChild(bubble);
+    if (explain) {
+      var ex = document.createElement("div");
+      ex.className = "ci-explain";
+      ex.textContent = explain;
+      wrap.appendChild(ex);
+    }
+    transcript.appendChild(wrap);
+    transcript.scrollTop = transcript.scrollHeight;
+    return wrap;
+  }
+
+  function addChipMessage(promptText, chips, onPick) {
+    var wrap = addMessage("assistant", escapeHtml(promptText));
+    var row = document.createElement("div");
+    row.className = "ci-chiprow";
+    chips.forEach(function (c) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ci-chip";
+      b.textContent = c.label;
+      b.addEventListener("click", function () { onPick(c.value); });
+      row.appendChild(b);
+    });
+    wrap.appendChild(row);
+    transcript.scrollTop = transcript.scrollHeight;
+  }
+
+  function renderLedgerRow(row) {
+    var div = document.createElement("div");
+    div.className = "ci-ledger-row";
+    div.innerHTML =
+      '<div class="ci-ledger-main">' +
+        '<span class="ci-ledger-variant">' + escapeHtml(row.variant) + '</span>' +
+        '<span class="ci-ledger-meta">' + escapeHtml(row.ref) + '</span>' +
+      '</div>' +
+      '<div style="text-align:right;">' +
+        '<span class="ci-pill scheduled">' + escapeHtml(row.status) + '</span>' +
+        '<div class="ci-ledger-meta" style="margin-top:0.3rem;">' + escapeHtml(row.when) + '</div>' +
+      '</div>';
+    ledgerEl.prepend(div);
+  }
+
+  LEDGER_SEED.forEach(renderLedgerRow);
+
+  function renderIdleTicket() {
+    ticketEl.className = "ci-ticket idle";
+    ticketEl.innerHTML =
+      '<div class="ci-ticket-body">' +
+        '<p class="ci-placeholder">No active request. Ask for a job in the chat and the recommended variant will appear here for confirmation.</p>' +
+      '</div>';
+  }
+
+  function renderRecommendTicket(rec, mode, whenLabel) {
+    ticketEl.className = "ci-ticket";
+    var alt = rec.alternatives.length
+      ? '<dt>Alternatives</dt><dd>' + rec.alternatives.map(function (a) { return a.variant; }).join(", ") + '</dd>'
+      : "";
+    ticketEl.innerHTML =
+      '<div class="ci-ticket-body">' +
+        '<div class="ci-ticket-top">' +
+          '<div>' +
+            '<div class="ci-ticket-variant">' + escapeHtml(rec.best.variant) + '</div>' +
+            '<div class="ci-ticket-vtext">' + escapeHtml(rec.best.vtext) + '</div>' +
+          '</div>' +
+          '<span class="ci-pill recommend">Awaiting confirm</span>' +
+        '</div>' +
+        '<dl class="ci-fieldgrid">' +
+          '<dt>Country</dt><dd>' + COUNTRIES[rec.best.country].name + ' (' + rec.best.country + ')</dd>' +
+          '<dt>AKTYP</dt><dd>COPR</dd>' +
+          '<dt>Mode</dt><dd>' + (mode === "immediate" ? "Immediate" : "Scheduled") + '</dd>' +
+          '<dt>Run at</dt><dd>' + escapeHtml(whenLabel) + '</dd>' +
+          alt +
+        '</dl>' +
+        '<div class="ci-ticket-actions">' +
+          '<button class="ci-btn primary" id="ciConfirmBtn" type="button">Confirm &amp; schedule</button>' +
+          '<button class="ci-btn" id="ciCancelBtn" type="button">Cancel</button>' +
+        '</div>' +
+      '</div>';
+
+    document.getElementById("ciConfirmBtn").addEventListener("click", confirmPending);
+    document.getElementById("ciCancelBtn").addEventListener("click", cancelPending);
+  }
+
+  function renderScheduledTicket(rec, mode, whenLabel, jobRef, jobCount) {
+    ticketEl.className = "ci-ticket scheduled";
+    ticketEl.innerHTML =
+      '<div class="ci-ticket-body">' +
+        '<div class="ci-ticket-top">' +
+          '<div>' +
+            '<div class="ci-ticket-variant">' + escapeHtml(rec.best.variant) + '</div>' +
+            '<div class="ci-ticket-vtext">' + escapeHtml(rec.best.vtext) + '</div>' +
+          '</div>' +
+          '<span class="ci-pill scheduled">Scheduled</span>' +
+        '</div>' +
+        '<dl class="ci-fieldgrid">' +
+          '<dt>Job name</dt><dd>' + jobRef + '</dd>' +
+          '<dt>Job count</dt><dd>' + jobCount + '</dd>' +
+          '<dt>Run at</dt><dd>' + escapeHtml(whenLabel) + '</dd>' +
+          '<dt>Request</dt><dd>REQ-' + requestSeq + '</dd>' +
+        '</dl>' +
+      '</div>';
+  }
+
+  function cancelPending() {
+    addMessage("assistant", "Cancelled. Nothing was scheduled.");
+    pending = null;
+    renderIdleTicket();
+  }
+
+  function confirmPending() {
+    if (!pending) { return; }
+    var rec = pending.rec, mode = pending.mode, whenLabel = pending.whenLabel;
+    var now = new Date();
+    var stamp = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + "_" + pad2(now.getHours()) + pad2(now.getMinutes());
+    var jobRef = "ZCI_" + rec.best.country + "_COPR_" + stamp;
+    var jobCount = String(Math.floor(10000000 + Math.random() * 89999999));
+
+    renderScheduledTicket(rec, mode, whenLabel, jobRef, jobCount);
+    renderLedgerRow({ variant: rec.best.variant, country: rec.best.country, status: "scheduled", when: whenLabel, ref: jobRef });
+
+    addMessage("assistant",
+      "Scheduled successfully. Job <strong>" + jobRef + "</strong> (" + jobCount + ") will run " +
+      (mode === "immediate" ? "now" : "at " + escapeHtml(whenLabel)) + ".");
+
+    pending = null;
+    requestSeq += 1;
+  }
+
+  function pad2(n) { return String(n).padStart(2, "0"); }
+
+  function recommend(country, purposeHint) {
+    var candidates = CATALOG.filter(function (v) { return v.country === country; });
+    if (!candidates.length) { return null; }
+    var wantsCorp = purposeHint === "CORPORATE";
+    var sorted = candidates.slice().sort(function (a, b) {
+      if (wantsCorp) {
+        if (a.purpose === "CORPORATE" && b.purpose !== "CORPORATE") { return -1; }
+        if (b.purpose === "CORPORATE" && a.purpose !== "CORPORATE") { return 1; }
+      } else {
+        if (a.purpose === "STANDARD" && b.purpose !== "STANDARD") { return -1; }
+        if (b.purpose === "STANDARD" && a.purpose !== "STANDARD") { return 1; }
+      }
+      return b.rank - a.rank;
+    });
+    return { best: sorted[0], alternatives: sorted.slice(1) };
+  }
+
+  function detectCountry(text) {
+    var lower = text.toLowerCase();
+    for (var code in COUNTRIES) {
+      if (lower.indexOf(code.toLowerCase()) !== -1) { return code; }
+      var names = COUNTRIES[code].names;
+      for (var i = 0; i < names.length; i++) {
+        if (lower.indexOf(names[i]) !== -1) { return code; }
+      }
+    }
+    return null;
+  }
+
+  function detectTime(text) {
+    var m = text.match(/(\d{1,2})\s*(am|pm)/i);
+    if (m) {
+      var hour = parseInt(m[1], 10) % 12;
+      if (m[2].toLowerCase() === "pm") { hour += 12; }
+      return hour;
+    }
+    return null;
+  }
+
+  function handleRequest(text) {
+    var lower = text.toLowerCase();
+    var country = detectCountry(text);
+    var wantsCorp = lower.indexOf("corp") !== -1;
+    var wantsSchedule = /schedule|at\s+\d/.test(lower) && lower.indexOf("now") === -1;
+    var hour = detectTime(text);
+
+    if (lower.indexOf("show") !== -1 && lower.indexOf("variant") !== -1) {
+      if (!country) {
+        addMessage("assistant", "Which country's variants would you like to see?");
+        return;
+      }
+      var list = CATALOG.filter(function (v) { return v.country === country; });
+      var html = "Variants for " + COUNTRIES[country].name + ":<br>" +
+        list.map(function (v) { return "&bull; <strong>" + v.variant + "</strong> &mdash; " + v.vtext; }).join("<br>");
+      addMessage("assistant", html);
+      return;
+    }
+
+    if (!country) {
+      addChipMessage("Which country is this correspondence print run for?", [
+        { label: "Singapore", value: "SG" },
+        { label: "Singapore Corp", value: "SG_CORP" },
+        { label: "Malaysia", value: "MY" },
+        { label: "Philippines", value: "PH" }
+      ], function (val) {
+        var corp = val === "SG_CORP";
+        var code = corp ? "SG" : val;
+        proceedWithCountry(code, corp, wantsSchedule, hour);
+      });
+      return;
+    }
+
+    proceedWithCountry(country, wantsCorp, wantsSchedule, hour);
+  }
+
+  function proceedWithCountry(country, wantsCorp, wantsSchedule, hour) {
+    var rec = recommend(country, wantsCorp ? "CORPORATE" : "STANDARD");
+    if (!rec) {
+      addMessage("assistant", "No active, authorized variant found for " + country + ". A CI support lead will need to check the registry.");
+      return;
+    }
+
+    var mode = wantsSchedule && hour !== null ? "scheduled" : "immediate";
+    var whenLabel;
+    if (mode === "scheduled") {
+      var hh = String(hour).padStart(2, "0");
+      whenLabel = "25 Jul 2026, " + hh + ":00 " + COUNTRIES[country].tz;
+    } else {
+      whenLabel = "Immediately";
+    }
+
+    pending = { rec: rec, mode: mode, whenLabel: whenLabel };
+
+    var explain = rec.alternatives.length
+      ? "Recommended because it is the active " + (wantsCorp ? "corporate-entity" : "standard") + " COPR variant for " + country + ". " +
+        rec.alternatives.map(function (a) { return a.variant; }).join(", ") + " considered but ranked lower."
+      : "Recommended because it is the only active COPR variant registered for " + country + ".";
+
+    addMessage("assistant",
+      "Found <strong>" + rec.best.variant + "</strong> for " + COUNTRIES[country].name + " &mdash; " + rec.best.vtext + ".<br>" +
+      "Run " + (mode === "immediate" ? "now" : "at " + whenLabel) + "? Review the ticket and confirm.",
+      explain);
+
+    renderRecommendTicket(rec, mode, whenLabel);
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var text = input.value.trim();
+    if (!text) { return; }
+    addMessage("user", escapeHtml(text));
+    input.value = "";
+    handleRequest(text);
+  });
+
+  document.querySelectorAll(".ci-suggest").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      input.value = btn.getAttribute("data-fill");
+      input.focus();
+    });
+  });
+
+  addMessage("assistant",
+    "Tell me what to run &mdash; for example, <em>&ldquo;run correspondence print for SG now&rdquo;</em> or " +
+    "<em>&ldquo;schedule Malaysia print for 5pm.&rdquo;</em> I only recommend from the governed variant registry; " +
+    "nothing runs until you confirm.");
+})();
+</script>

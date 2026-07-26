@@ -1,0 +1,7 @@
+CLASS zbp_ci_job_request DEFINITION
+  PUBLIC ABSTRACT FINAL
+  FOR BEHAVIOR OF zi_ci_job_request.
+ENDCLASS.
+
+CLASS zbp_ci_job_request IMPLEMENTATION.
+ENDCLASS.

@@ -1,0 +1,7 @@
+CLASS zbp_ci_job_variant DEFINITION
+  PUBLIC ABSTRACT FINAL
+  FOR BEHAVIOR OF zi_ci_job_variant.
+ENDCLASS.
+
+CLASS zbp_ci_job_variant IMPLEMENTATION.
+ENDCLASS.

@@ -1,0 +1,14 @@
+unmanaged implementation in class zbp_ci_job_request unique;
+strict ( 2 );
+
+define behavior for ZI_CI_JOB_REQUEST alias Request
+lock master
+authorization master ( global )
+{
+  field ( readonly ) Token, RequestId, Aktyp, VariantKk, CountryCode,
+                      ScheduleTs, ExecMode, DryRun, Status, SapJobname,
+                      SapJobcount, IssuedAt, ExpiresAt;
+
+  static action recommend parameter ZCI_A_RECOMMEND_IN result [1] ZCI_A_RECOMMEND_RESULT;
+  action confirmSchedule parameter ZCI_A_CONFIRM_IN result [1] ZCI_A_CONFIRM_RESULT;
+}

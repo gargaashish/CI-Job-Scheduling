@@ -1,0 +1,8 @@
+projection;
+strict ( 2 );
+
+define behavior for ZC_CI_JOB_REQUEST alias Request
+{
+  use action recommend;
+  use action confirmSchedule;
+}

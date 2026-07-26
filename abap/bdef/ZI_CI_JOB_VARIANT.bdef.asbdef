@@ -1,0 +1,12 @@
+unmanaged implementation in class zbp_ci_job_variant unique;
+strict ( 2 );
+
+define behavior for ZI_CI_JOB_VARIANT alias Variant
+lock master
+authorization master ( global )
+{
+  field ( readonly ) Aktyp, VariantKk, ObjectKk, DisplayName, CountryCode,
+                      CompanyCode, Purpose, ActiveFlag, AllowImmediate,
+                      AllowFuture, AllowSimulation, RiskLevel, RankWeight,
+                      Description;
+}
