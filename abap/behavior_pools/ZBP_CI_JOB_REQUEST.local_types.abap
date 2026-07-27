@@ -1,7 +1,6 @@
 *&---------------------------------------------------------------------*
-*& PENDING - not yet pasted/activated in the SAP system as of this
-*& export. See docs/manual_rap_steps.md for context and where this goes
-*& (ZBP_CI_JOB_REQUEST's Local Types / Implementations include).
+*& Local Types / Implementations include (CCIMP) of ZBP_CI_JOB_REQUEST.
+*& Pasted + activated in SAP on 2026-07-27 (transport S4HK903272).
 *&
 *& NOTE on confirmSchedule: it reports ACCEPTED/QUEUED immediately
 *& (interaction phase) - the real job name/count only lands after SAVE

@@ -1,5 +1,22 @@
 # Manual steps needed to finish the RAP/OData build
 
+> **✅ ALL THREE STEPS COMPLETED 2026-07-27 — no manual work remains.**
+> The `abap_set_class_include` tool was fixed, and the service binding turned out to be
+> creatable via a raw ADT API POST (`/sap/bc/adt/businessservices/bindings`), so none of
+> this needed Eclipse in the end. What was done, all on transport `S4HK903272`
+> (task `S4HK903275` for the service user):
+>
+> - Step 1: `lhc_variant` pasted into `ZBP_CI_JOB_VARIANT` CCIMP, activated clean.
+> - Step 2: `lcl_buffer`/`lhc_request`/`lsc_request` pasted into `ZBP_CI_JOB_REQUEST` CCIMP, activated clean.
+> - Step 3: binding `ZCI_JOB_SCHED_UI` (OData V4, service definition `ZCI_JOB_SCHED_SRVD`)
+>   created, activated, and published (`published locally` via the odatav4 publishjobs endpoint).
+>
+> Live service URL: `/sap/opu/odata4/sap/zci_job_sched_ui/srvd/sap/zci_job_sched_srvd/0001/`
+> — verified: `Variants/$count` returns 4; `$metadata` exposes `Variants`, `Requests`,
+> and the bound actions `recommend` + `confirmSchedule`.
+>
+> The original instructions are kept below for reference.
+
 Everything else (tables, classes, both CDS interface views, both BDEFs, both projection
 views+BDEFs, the service definition `ZCI_JOB_SCHED_SRVD`) is already built and active.
 Three things need to be done by hand in Eclipse ADT because the underlying tools can't

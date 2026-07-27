@@ -1,11 +1,6 @@
 *&---------------------------------------------------------------------*
-*& PENDING - not yet pasted/activated in the SAP system as of this
-*& export. abap_set_class_include (the tool needed to write local
-*& class includes) is currently broken in this session with a
-*& "stateful mode" error - see docs/manual_rap_steps.md. This file is
-*& what needs to be pasted into ZBP_CI_JOB_VARIANT's Local Types /
-*& Implementations include (SE24: "Local Types" button > Implementations
-*& tab; Eclipse ADT: class outline > Local Types).
+*& Local Types / Implementations include (CCIMP) of ZBP_CI_JOB_VARIANT.
+*& Pasted + activated in SAP on 2026-07-27 (transport S4HK903272).
 *&---------------------------------------------------------------------*
 
 CLASS lhc_variant DEFINITION INHERITING FROM cl_abap_behavior_handler.

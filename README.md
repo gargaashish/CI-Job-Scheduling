@@ -19,8 +19,8 @@ for the technical design, corrected against what was actually found live in the 
 | Core ABAP classes (repo, recommender, confirmation, audit, scheduler) | Active in SAP |
 | Live variant discovery from `RFKK_MA_SCHEDULER` (via `RS_VARIANT_ADMIN_DATA`) | Active in SAP |
 | RAP CDS interfaces, BDEFs, projections, service definition | Active in SAP |
-| RAP behavior pool **local class logic** (`lhc_variant`, `lhc_request`/`lsc_request`/`lcl_buffer`) | **Drafted, not yet pasted/activated** — see `abap/behavior_pools/*.PENDING.abap` and `docs/manual_rap_steps.md` |
-| OData V4 service binding | **Not yet created** — needs Eclipse ADT (no classic-GUI equivalent exists for this object type); see `docs/manual_rap_steps.md` |
+| RAP behavior pool **local class logic** (`lhc_variant`, `lhc_request`/`lsc_request`/`lcl_buffer`) | Active in SAP (pasted + activated 2026-07-27, transport `S4HK903272`) |
+| OData V4 service binding (`ZCI_JOB_SCHED_UI`) | Active + **published** in SAP (created via ADT API 2026-07-27); service URL `/sap/opu/odata4/sap/zci_job_sched_ui/srvd/sap/zci_job_sched_srvd/0001/` |
 | Frontend | Clickable UX prototype only (`frontend/ci_dispatch_console.html`), simulated backend responses — not wired to the real OData service yet |
 
 ## Repository layout
