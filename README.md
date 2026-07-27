@@ -54,9 +54,15 @@ this codebase (`ZBP_CM_CASE`) that the behavior pools here deliberately mirror.
 
 ## Known open items
 
-- Authorization object `Z_CI_JOB` (fields `ACTVT`/`COUNTRY`/`AKTYP`/`RISKLVL`) doesn't exist
-  yet — needs SU21/PFCG setup. Until then, every authorization check fails closed.
+- Authorization object `Z_CI_JOB` (fields `ACTVT`/`COUNTRY`/`AKTYP`/`RISKLVL`) **now exists**
+  (created 2026-07-27: `AUTHX` field `RISKLVL` added, `TOBJ`/`TOBJT` entries in class `FI`).
+  **Remaining:** regenerate `SAP_ALL` (SE38 → `RSUSR406` → F8) or grant `Z_CI_JOB` via a PFCG
+  role so users actually hold the new authorization — until then the check still fails closed
+  (verified: sy-subrc 12, 0 eligible variants).
+- Registry data fixed 2026-07-27: the four truncated seed rows (`MY_PRINT` etc., from before
+  `VARIANT_KK` was widened to CHAR14) are deactivated as DEPRECATED; the four full-name rows
+  (`MY_PRINT_TEMP`, `PH_PRINT_TEMP`, `SG_PRINT_TEMP`, `SGCORP_PRNTTMP`) are active.
 - What distinguishes `SG_PRINT_TEMP` from `SGCORP_PRNTTMP` (likely a different company
   code/legal entity within Singapore) is unconfirmed.
-- The two behavior-pool local classes and the OData service binding need to be finished
-  by hand in Eclipse ADT — see `docs/manual_rap_steps.md` for exact steps and code.
+- ~~The two behavior-pool local classes and the OData service binding~~ **Done** — see the
+  completion note at the top of `docs/manual_rap_steps.md`; the OData V4 service is live.
