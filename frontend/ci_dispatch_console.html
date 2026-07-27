@@ -709,16 +709,16 @@
   function handleRequest(text) {
     var lower = text.toLowerCase();
 
+    var trimmed = lower.trim().replace(/[.!?]+$/, "").replace(/^please\s+/, "").replace(/\s+please$/, "");
+    var isAffirmative = /^(y|yes|yep|yeah|ok|okay|sure|confirm|confirmed|go ahead|go|proceed|do it|run|run it|run now|run it now|run the job|yes run|yes run now|schedule|schedule it|execute|execute it|submit|submit it)$/.test(trimmed);
+    var isNegative = /^(n|no|nope|cancel|cancel it|stop|abort|don'?t|nevermind|never mind)$/.test(trimmed);
+
     if (pending) {
-      var trimmed = lower.trim().replace(/[.!]+$/, "");
-      if (/^(y|yes|yes please|ok|okay|sure|confirm|confirmed|go ahead|proceed|do it|run|run it|run now|run it now|schedule|schedule it|yes run now)$/.test(trimmed)) {
-        confirmPending();
-        return;
-      }
-      if (/^(n|no|cancel|stop|abort|don'?t|nevermind|never mind)$/.test(trimmed)) {
-        cancelPending();
-        return;
-      }
+      if (isAffirmative) { confirmPending(); return; }
+      if (isNegative) { cancelPending(); return; }
+    } else if (isAffirmative || isNegative) {
+      addMessage("assistant", "There is no pending request to confirm right now. Ask for a job first &mdash; e.g. <em>run correspondence print for SG now</em>.");
+      return;
     }
 
     var country = detectCountry(text);
