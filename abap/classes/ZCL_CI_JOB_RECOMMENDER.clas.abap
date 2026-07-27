@@ -119,7 +119,11 @@ CLASS zcl_ci_job_recommender IMPLEMENTATION.
       READ TABLE it_candidates INTO rs_variant WITH KEY variant_kk = lv_best_variant.
     ENDIF.
 
-    IF sy-subrc <> 0.
+    " No successful run history yet (or the winner is no longer in the list):
+    " fall back to the first candidate. This must test rs_variant itself - the
+    " aggregate SELECT above always leaves sy-subrc = 0 even when zci_job_aud
+    " has no matching rows, so sy-subrc never signals "nothing picked" here.
+    IF rs_variant IS INITIAL AND lines( it_candidates ) > 0.
       rs_variant = it_candidates[ 1 ].
     ENDIF.
 

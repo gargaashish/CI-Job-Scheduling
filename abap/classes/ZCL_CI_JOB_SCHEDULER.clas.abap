@@ -145,14 +145,40 @@ CLASS zcl_ci_job_scheduler IMPLEMENTATION.
       RETURN.
     ENDIF.
 
-    SUBMIT (iv_program)
-      USING SELECTION-SET ls_tok-variant_kk
-      VIA JOB lv_jobname NUMBER lv_jobcount
-      AND RETURN.
+    " Add the report step via FM JOB_SUBMIT rather than the ABAP SUBMIT statement:
+    " SUBMIT is an illegal statement inside the RAP save sequence and raised
+    " BEHAVIOR_ILLEGAL_STATEMENT when confirmSchedule triggered this method.
+    " JOB_SUBMIT inserts exactly the same step (report + named variant) into the
+    " already-open job, and is callable from any context. It also records the real
+    " governed variant name on the job step, where SUBMIT stored an anonymous
+    " snapshot variant (&0000000000001) - better for audit.
+    DATA lv_report  TYPE btcprog.
+    DATA lv_variant TYPE btcvariant.
+    lv_report  = iv_program.
+    lv_variant = ls_tok-variant_kk.
+
+    CALL FUNCTION 'JOB_SUBMIT'
+      EXPORTING
+        authcknam               = sy-uname
+        jobcount                = lv_jobcount
+        jobname                 = lv_jobname
+        report                  = lv_report
+        variant                 = lv_variant
+      EXCEPTIONS
+        bad_priparams           = 1
+        bad_xpgflags            = 2
+        invalid_jobdata         = 3
+        jobname_missing         = 4
+        job_notex               = 5
+        job_submit_failed       = 6
+        lock_failed             = 7
+        program_missing         = 8
+        prog_abap_and_extpg_set = 9
+        OTHERS                  = 10.
 
     IF sy-subrc <> 0.
       UPDATE zci_job_tok SET status = 'FAILED' WHERE token = @iv_token.
-      rs_result-reason = 'SUBMIT_FAILED'.
+      rs_result-reason = |SUBMIT_FAILED_{ sy-subrc }|.
       zcl_ci_job_audit=>log(
         iv_request_id    = ls_tok-request_id
         iv_step          = 'EXECUTE'
