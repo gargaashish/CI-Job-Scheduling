@@ -708,6 +708,19 @@
 
   function handleRequest(text) {
     var lower = text.toLowerCase();
+
+    if (pending) {
+      var trimmed = lower.trim().replace(/[.!]+$/, "");
+      if (/^(y|yes|yes please|ok|okay|sure|confirm|confirmed|go ahead|proceed|do it|run|run it|run now|run it now|schedule|schedule it|yes run now)$/.test(trimmed)) {
+        confirmPending();
+        return;
+      }
+      if (/^(n|no|cancel|stop|abort|don'?t|nevermind|never mind)$/.test(trimmed)) {
+        cancelPending();
+        return;
+      }
+    }
+
     var country = detectCountry(text);
     var wantsCorp = lower.indexOf("corp") !== -1;
     var wantsSchedule = /schedule|at\s+\d/.test(lower) && lower.indexOf("now") === -1;
