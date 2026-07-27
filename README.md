@@ -21,7 +21,7 @@ for the technical design, corrected against what was actually found live in the 
 | RAP CDS interfaces, BDEFs, projections, service definition | Active in SAP |
 | RAP behavior pool **local class logic** (`lhc_variant`, `lhc_request`/`lsc_request`/`lcl_buffer`) | Active in SAP (pasted + activated 2026-07-27, transport `S4HK903272`) |
 | OData V4 service binding (`ZCI_JOB_SCHED_UI`) | Active + **published** in SAP (created via ADT API 2026-07-27); service URL `/sap/opu/odata4/sap/zci_job_sched_ui/srvd/sap/zci_job_sched_srvd/0001/` |
-| Frontend | Clickable UX prototype only (`frontend/ci_dispatch_console.html`), simulated backend responses — not wired to the real OData service yet |
+| Frontend | **Wired to the live OData service** (2026-07-27) via a local Node proxy (`frontend/server.mjs`): variants, recommend, confirm, and the request ledger all come from SAP. Run: `SAP_ENV_FILE=<path-to-sap-.env> node frontend/server.mjs` → http://localhost:8791 |
 
 ## Repository layout
 

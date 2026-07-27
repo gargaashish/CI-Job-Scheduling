@@ -483,13 +483,24 @@
 (function () {
   "use strict";
 
-  // ---- Mock governed catalog (mirrors ZCI_JOB_VAR + live RS_VARIANT_ADMIN_DATA cross-check) ----
-  var CATALOG = [
-    { variant: "SG_PRINT_TEMP", country: "SG", vtext: "SG Printing Template", purpose: "STANDARD", rank: 100 },
-    { variant: "SGCORP_PRNTTMP", country: "SG", vtext: "SG-CORP Printing Template", purpose: "CORPORATE", rank: 80 },
-    { variant: "MY_PRINT_TEMP", country: "MY", vtext: "MY Printing Template", purpose: "STANDARD", rank: 100 },
-    { variant: "PH_PRINT_TEMP", country: "PH", vtext: "PH Printing Template", purpose: "STANDARD", rank: 100 }
-  ];
+  // ---- Governed catalog, loaded live from ZCI_JOB_VAR via /api/variants ----
+  var CATALOG = [];
+
+  function api(path, postBody) {
+    var opts = postBody
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(postBody) }
+      : undefined;
+    return fetch(path, opts).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) { throw new Error(j && j.error ? j.error : "HTTP " + r.status); }
+        return j;
+      });
+    });
+  }
+
+  function loadCatalog() {
+    return api("/api/variants").then(function (rows) { CATALOG = rows; });
+  }
 
   var COUNTRIES = {
     SG: { name: "Singapore", tz: "SGT", names: ["singapore", "sg"] },
@@ -504,13 +515,7 @@
   var input = document.getElementById("ciInput");
   var clockEl = document.getElementById("ciClock");
 
-  var requestSeq = 1;
   var pending = null; // holds the in-flight recommendation awaiting confirmation
-
-  var LEDGER_SEED = [
-    { variant: "SG_PRINT_TEMP", country: "SG", status: "scheduled", when: "25 Jul 2026, 06:12 SGT", ref: "ZCI_SG_COPR_20260725_0612" },
-    { variant: "MY_PRINT_TEMP", country: "MY", status: "scheduled", when: "24 Jul 2026, 17:00 MYT", ref: "ZCI_MY_COPR_20260724_1700" }
-  ];
 
   function tick() {
     var d = new Date();
@@ -567,19 +572,44 @@
   function renderLedgerRow(row) {
     var div = document.createElement("div");
     div.className = "ci-ledger-row";
+    var pillClass = row.status === "scheduled" ? "scheduled" : "recommend";
     div.innerHTML =
       '<div class="ci-ledger-main">' +
         '<span class="ci-ledger-variant">' + escapeHtml(row.variant) + '</span>' +
         '<span class="ci-ledger-meta">' + escapeHtml(row.ref) + '</span>' +
       '</div>' +
       '<div style="text-align:right;">' +
-        '<span class="ci-pill scheduled">' + escapeHtml(row.status) + '</span>' +
+        '<span class="ci-pill ' + pillClass + '">' + escapeHtml(row.status) + '</span>' +
         '<div class="ci-ledger-meta" style="margin-top:0.3rem;">' + escapeHtml(row.when) + '</div>' +
       '</div>';
-    ledgerEl.prepend(div);
+    ledgerEl.appendChild(div);
   }
 
-  LEDGER_SEED.forEach(renderLedgerRow);
+  function formatWhen(r) {
+    var iso = r.ScheduleTs || r.IssuedAt;
+    if (!iso) { return r.ExecMode === "IMMEDIATE" ? "Immediately" : ""; }
+    var d = new Date(iso);
+    if (isNaN(d)) { return String(iso); }
+    return d.toLocaleString([], { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  }
+
+  function refreshLedger() {
+    return api("/api/requests").then(function (rows) {
+      ledgerEl.innerHTML = "";
+      if (!rows.length) {
+        ledgerEl.innerHTML = '<p class="ci-placeholder">No requests in SAP yet. Confirmed jobs will appear here.</p>';
+        return;
+      }
+      rows.forEach(function (r) {
+        renderLedgerRow({
+          variant: r.VariantKk,
+          ref: r.SapJobname ? r.SapJobname + " / " + r.SapJobcount : r.RequestId,
+          status: (r.Status || "issued").toLowerCase(),
+          when: formatWhen(r)
+        });
+      });
+    }).catch(function () { /* keep last known ledger on transient errors */ });
+  }
 
   function renderIdleTicket() {
     ticketEl.className = "ci-ticket idle";
@@ -620,7 +650,7 @@
     document.getElementById("ciCancelBtn").addEventListener("click", cancelPending);
   }
 
-  function renderScheduledTicket(rec, mode, whenLabel, jobRef, jobCount) {
+  function renderScheduledTicket(rec, mode, whenLabel, jobRef, jobCount, reqId) {
     ticketEl.className = "ci-ticket scheduled";
     ticketEl.innerHTML =
       '<div class="ci-ticket-body">' +
@@ -632,10 +662,10 @@
           '<span class="ci-pill scheduled">Scheduled</span>' +
         '</div>' +
         '<dl class="ci-fieldgrid">' +
-          '<dt>Job name</dt><dd>' + jobRef + '</dd>' +
-          '<dt>Job count</dt><dd>' + jobCount + '</dd>' +
+          '<dt>Job name</dt><dd>' + escapeHtml(jobRef || "(pending)") + '</dd>' +
+          '<dt>Job count</dt><dd>' + escapeHtml(jobCount || "") + '</dd>' +
           '<dt>Run at</dt><dd>' + escapeHtml(whenLabel) + '</dd>' +
-          '<dt>Request</dt><dd>REQ-' + requestSeq + '</dd>' +
+          '<dt>Request</dt><dd>' + escapeHtml(reqId || "") + '</dd>' +
         '</dl>' +
       '</div>';
   }
@@ -648,41 +678,48 @@
 
   function confirmPending() {
     if (!pending) { return; }
-    var rec = pending.rec, mode = pending.mode, whenLabel = pending.whenLabel;
-    var now = new Date();
-    var stamp = now.getFullYear() + pad2(now.getMonth() + 1) + pad2(now.getDate()) + "_" + pad2(now.getHours()) + pad2(now.getMinutes());
-    var jobRef = "ZCI_" + rec.best.country + "_COPR_" + stamp;
-    var jobCount = String(Math.floor(10000000 + Math.random() * 89999999));
-
-    renderScheduledTicket(rec, mode, whenLabel, jobRef, jobCount);
-    renderLedgerRow({ variant: rec.best.variant, country: rec.best.country, status: "scheduled", when: whenLabel, ref: jobRef });
-
-    addMessage("assistant",
-      "Scheduled successfully. Job <strong>" + jobRef + "</strong> (" + jobCount + ") will run " +
-      (mode === "immediate" ? "now" : "at " + escapeHtml(whenLabel)) + ".");
-
+    var p = pending;
     pending = null;
-    requestSeq += 1;
+    addMessage("assistant", "Confirming with SAP&hellip;");
+    api("/api/confirm", { token: p.token }).then(function (r) {
+      if (!r.accepted) {
+        addMessage("assistant", "SAP declined the confirmation: <strong>" + escapeHtml(r.reason || r.status || "unknown") + "</strong>.");
+        renderIdleTicket();
+        return;
+      }
+      addMessage("assistant", "Accepted &amp; queued (" + escapeHtml(r.reason || "QUEUED") + "). Fetching the SAP job reference&hellip;");
+      pollJob(p, 0);
+    }).catch(function (e) {
+      addMessage("assistant", "Confirmation failed: " + escapeHtml(e.message));
+      renderIdleTicket();
+    });
+  }
+
+  function pollJob(p, attempt) {
+    api("/api/requests").then(function (rows) {
+      var row = null;
+      for (var i = 0; i < rows.length; i++) {
+        if (String(rows[i].Token || "").toLowerCase() === String(p.token || "").toLowerCase()) { row = rows[i]; break; }
+      }
+      refreshLedger();
+      if (row && row.SapJobname) {
+        renderScheduledTicket(p.rec, p.mode, p.whenLabel, row.SapJobname, row.SapJobcount, row.RequestId);
+        addMessage("assistant",
+          "Scheduled in SAP. Job <strong>" + escapeHtml(row.SapJobname) + "</strong> (" + escapeHtml(row.SapJobcount) + ") &mdash; " +
+          "request status <strong>" + escapeHtml(row.Status) + "</strong>. SM37 shows execution state.");
+        return;
+      }
+      if (attempt < 4) {
+        setTimeout(function () { pollJob(p, attempt + 1); }, 2500);
+      } else {
+        addMessage("assistant",
+          "Request recorded in SAP (status <strong>" + escapeHtml(row ? row.Status : "UNKNOWN") + "</strong>) but no job reference yet &mdash; " +
+          "the ledger refreshes automatically and will pick it up.");
+      }
+    });
   }
 
   function pad2(n) { return String(n).padStart(2, "0"); }
-
-  function recommend(country, purposeHint) {
-    var candidates = CATALOG.filter(function (v) { return v.country === country; });
-    if (!candidates.length) { return null; }
-    var wantsCorp = purposeHint === "CORPORATE";
-    var sorted = candidates.slice().sort(function (a, b) {
-      if (wantsCorp) {
-        if (a.purpose === "CORPORATE" && b.purpose !== "CORPORATE") { return -1; }
-        if (b.purpose === "CORPORATE" && a.purpose !== "CORPORATE") { return 1; }
-      } else {
-        if (a.purpose === "STANDARD" && b.purpose !== "STANDARD") { return -1; }
-        if (b.purpose === "STANDARD" && a.purpose !== "STANDARD") { return 1; }
-      }
-      return b.rank - a.rank;
-    });
-    return { best: sorted[0], alternatives: sorted.slice(1) };
-  }
 
   function detectCountry(text) {
     var lower = text.toLowerCase();
@@ -756,34 +793,46 @@
   }
 
   function proceedWithCountry(country, wantsCorp, wantsSchedule, hour) {
-    var rec = recommend(country, wantsCorp ? "CORPORATE" : "STANDARD");
-    if (!rec) {
-      addMessage("assistant", "No active, authorized variant found for " + country + ". A CI support lead will need to check the registry.");
-      return;
-    }
-
     var mode = wantsSchedule && hour !== null ? "scheduled" : "immediate";
-    var whenLabel;
+    var params = {
+      country: country,
+      aktyp: "COPR",
+      purpose: wantsCorp ? "CORPORATE" : "",
+      exec_mode: mode === "scheduled" ? "SCHEDULED" : "IMMEDIATE",
+      request_text: "console: correspondence print for " + country
+    };
+    var whenLabel = "Immediately";
     if (mode === "scheduled") {
+      var d = new Date();
       var hh = String(hour).padStart(2, "0");
-      whenLabel = "25 Jul 2026, " + hh + ":00 " + COUNTRIES[country].tz;
-    } else {
-      whenLabel = "Immediately";
+      params.schedule_date = d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+      params.schedule_time = hh + ":00:00";
+      whenLabel = params.schedule_date + ", " + hh + ":00 " + COUNTRIES[country].tz;
     }
 
-    pending = { rec: rec, mode: mode, whenLabel: whenLabel };
-
-    var explain = rec.alternatives.length
-      ? "Recommended because it is the active " + (wantsCorp ? "corporate-entity" : "standard") + " COPR variant for " + country + ". " +
-        rec.alternatives.map(function (a) { return a.variant; }).join(", ") + " considered but ranked lower."
-      : "Recommended because it is the only active COPR variant registered for " + country + ".";
-
-    addMessage("assistant",
-      "Found <strong>" + rec.best.variant + "</strong> for " + COUNTRIES[country].name + " &mdash; " + rec.best.vtext + ".<br>" +
-      "Run " + (mode === "immediate" ? "now" : "at " + whenLabel) + "? Review the ticket and confirm.",
-      explain);
-
-    renderRecommendTicket(rec, mode, whenLabel);
+    addMessage("assistant", "Checking the governed registry in SAP&hellip;");
+    api("/api/recommend", params).then(function (r) {
+      if (r.status !== "ISSUED" || !r.token) {
+        var why = r.error_message || "No eligible variant returned.";
+        addMessage("assistant",
+          "SAP returned <strong>" + escapeHtml(r.status || "NO_MATCH") + "</strong>: " + escapeHtml(why) +
+          "<br><em>If the Z_CI_JOB authorization was only just set up, regenerate SAP_ALL (SE38 &rarr; RSUSR406) and try again.</em>");
+        return;
+      }
+      var altStr = (r.alternatives || "").trim();
+      var rec = {
+        best: { variant: r.variant_kk, vtext: r.display_name || r.variant_kk, country: r.country_code || country },
+        alternatives: altStr ? altStr.split(/\s+/).map(function (v) { return { variant: v }; }) : []
+      };
+      pending = { rec: rec, mode: mode, whenLabel: whenLabel, token: r.token };
+      addMessage("assistant",
+        "Found <strong>" + escapeHtml(rec.best.variant) + "</strong> for " + COUNTRIES[country].name + " &mdash; " + escapeHtml(rec.best.vtext) + ".<br>" +
+        "Run " + (mode === "immediate" ? "now" : "at " + escapeHtml(whenLabel)) + "? Review the ticket and confirm.",
+        r.explanation || "");
+      renderRecommendTicket(rec, mode, whenLabel);
+    }).catch(function (e) {
+      addMessage("assistant", "Could not reach SAP: " + escapeHtml(e.message));
+    });
   }
 
   form.addEventListener("submit", function (e) {
@@ -806,5 +855,11 @@
     "Tell me what to run &mdash; for example, <em>&ldquo;run correspondence print for SG now&rdquo;</em> or " +
     "<em>&ldquo;schedule Malaysia print for 5pm.&rdquo;</em> I only recommend from the governed variant registry; " +
     "nothing runs until you confirm.");
+
+  loadCatalog().catch(function (e) {
+    addMessage("assistant", "Warning: could not load the live variant registry (" + escapeHtml(e.message) + ").");
+  });
+  refreshLedger();
+  setInterval(refreshLedger, 10000);
 })();
 </script>
